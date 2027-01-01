@@ -3,6 +3,8 @@ package org.drtshock;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,8 +47,8 @@ public class Potato implements Tuber {
      * @throws NotDeliciousException If the potato is not delicious
      */
     public void prepare() throws NotDeliciousException {
-        this.addCondiments("chives", "butter", "pepper", "salt", "tabasco", "tomatoes", "onion");
-        if (!this.isVegan) this.addCondiments("sour cream", "crumbled bacon", "grated cheese", "ketchup");
+        this.addCondiments("chives", "pepper", "salt", "tabasco", "tomatoes", "onion");
+        if (!this.isVegan) this.addCondiments("butter", "sour cream", "crumbled bacon", "grated cheese", "ketchup");
         this.listCondiments();
         if (!this.isDelicious()) throw new NotDeliciousException(NotDeliciousReason.UNDERCOOKED);
     }
@@ -83,19 +85,24 @@ public class Potato implements Tuber {
      * @throws OvenException if the oven encounters an internal exception
      */
     public boolean isPutIntoOven() throws OvenException, BurntException {
+        HttpURLConnection connection = null;
         try {
-            long begin = System.currentTimeMillis();
-            final URL url = new URL("https://www.google.com/search?q=potato");
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            long begin = System.nanoTime();
+            final URL url = URI.create("https://www.google.com/search?q=potato").toURL();
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(5000);
             connection.setRequestMethod("GET");
             connection.addRequestProperty("User-Agent", "Potato/2.0.0");
             connection.connect();
             int inOven = connection.getResponseCode();
-            long bakeTime = (System.currentTimeMillis() - begin);
+            long bakeTime = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin);
             if (bakeTime > 1100) throw new BurntException(bakeTime);
             return inOven == 200;
         } catch (IOException ex) {
             throw new OvenException(ex);
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
 
@@ -165,7 +172,7 @@ public class Potato implements Tuber {
     /**
      * A type of food added to tubers.
      */
-    private class Condiment {
+    private static class Condiment {
         private final String name;
         private final boolean delicious;
         private final boolean expired;
